@@ -549,7 +549,9 @@ function injectStyles() {
 
 export class CheckoutModal {
 	constructor(opts) {
-		this.opts = opts;
+		// Documented default: POST when a body is set, otherwise GET. Without this a
+		// body-only call reached fetch() as GET with a body, which fetch() rejects.
+		this.opts = opts.method ? opts : { ...opts, method: opts.body ? 'POST' : 'GET' };
 		this.steps = [
 			{ id: 'discover', label: 'Confirming price' },
 			{ id: 'connect', label: 'Connect wallet' },
