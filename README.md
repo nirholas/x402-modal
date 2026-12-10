@@ -2,19 +2,19 @@
 
 # @three-ws/x402-modal
 
-**A drop-in payment modal for any [x402](https://x402.org) paid endpoint.**
+**x402-modal is a dependency-free browser payment modal that turns an HTTP `402 Payment Required` response from an [x402](https://x402.org) endpoint into a wallet checkout.**
 
-One `<script>` tag turns an HTTP `402 Payment Required` into a polished checkout:
-discover the challenge, connect a wallet (Phantom on Solana, MetaMask / any EVM
-wallet via EIP-3009), sign, settle, and show a receipt — in **vanilla JS, with no
-bundler and no framework**.
+It discovers the challenge, connects a wallet (Phantom on Solana, MetaMask or any
+injected EVM wallet via EIP-3009), signs, settles, and shows a receipt, in
+**vanilla JS with no bundler and no framework**. One `<script>` tag or one
+`pay()` call is enough.
 
 [![npm](https://img.shields.io/npm/v/@three-ws/x402-modal?logo=npm&color=cb3837)](https://www.npmjs.com/package/@three-ws/x402-modal)
 [![bundle size](https://img.shields.io/badge/CDN%20gzip-~12%20kB-3b82f6)](https://www.jsdelivr.com/package/npm/@three-ws/x402-modal)
 ![node](https://img.shields.io/node/v/@three-ws/x402-modal?color=339933&logo=node.js)
 ![dependencies](https://img.shields.io/badge/runtime%20deps-0-22c55e)
 
-[Install](#install) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [API](#api-reference) · [Configuration](#configuration-reference) · [Frameworks](#framework-guides) · [Wallets](#wallets--assets) · [FAQ](#faq--troubleshooting)
+[Install](#install) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [API](#api-reference) · [Configuration](#configuration-reference) · [Frameworks](#framework-guides) · [Wallets](#wallets--assets) · [FAQ](#faq)
 
 </div>
 
@@ -26,7 +26,7 @@ bundler and no framework**.
 rail: a server answers a request with a `402` whose body lists what it
 `accepts` (asset · amount · network · pay-to), the client pays, and re-sends the
 request with an `X-PAYMENT` header. It is built for pay-per-call APIs, agent
-economies, and content paywalls — but every merchant ends up rebuilding the same
+economies, and content paywalls, but every merchant ends up rebuilding the same
 fiddly client: parse the challenge, connect a wallet, sign the right thing for
 the right chain, retry, settle, and show a receipt.
 
@@ -35,21 +35,21 @@ endpoint and it renders the entire flow.
 
 ### Features
 
-- **Zero-config drop-in** — one `<script>` tag binds every `data-x402-endpoint`
+- **Zero-config drop-in**: one `<script>` tag binds every `data-x402-endpoint`
   element on the page. No build step, no framework, no wallet adapter.
-- **Works against any origin** — the `402 → sign → settle` flow is
+- **Works against any origin**: the `402 → sign → settle` flow is
   merchant-agnostic. Point it at your endpoint or someone else's.
-- **Solana + EVM** — Phantom on Solana, MetaMask / any injected `window.ethereum`
+- **Solana + EVM**: Phantom on Solana, MetaMask / any injected `window.ethereum`
   on Base and other EVM chains. USDC by default; arbitrary SPL tokens supported.
-- **No bundler required** — ships a single self-contained IIFE for `<script>`
+- **No bundler required**: ships a single self-contained IIFE for `<script>`
   use, plus a side-effect-free ESM build for bundlers.
-- **Gasless for the payer** — EVM uses EIP-3009 signed authorizations; Solana
+- **Gasless for the payer**: EVM uses EIP-3009 signed authorizations; Solana
   uses a facilitator fee-payer. The buyer never needs native gas.
-- **Spending caps** — per-wallet `localStorage` caps by call / hour / day, so an
+- **Spending caps**: per-wallet `localStorage` caps by call / hour / day, so an
   autonomous agent can't overspend.
-- **Zero runtime dependencies** — the two optional wallet libraries are loaded
+- **Zero runtime dependencies**: the two optional wallet libraries are loaded
   on demand from a CDN, only when that wallet path actually runs.
-- **Every state designed** — discover, connect, sign, settle, retry, error, and
+- **Every state designed**: discover, connect, sign, settle, retry, error, and
   receipt all render as live rows with light/dark theming.
 
 The EVM/Base path is **100% client-side**. The Solana path needs one small
@@ -83,7 +83,12 @@ The `/global` build auto-binds `[data-x402-endpoint]` elements and exposes
 ```
 
 > Pin a version for production, e.g.
-> `https://unpkg.com/@three-ws/x402-modal@0.2.0/global`.
+> `https://unpkg.com/@three-ws/x402-modal@0.2.1/global`.
+>
+> Unpinned CDN URLs resolve to the npm `latest` tag. This README documents the
+> source in this repository (package version 0.2.1). The npm package has a newer
+> release (0.3.0) whose defaults differ, for example a default footer brand and
+> builder code, so check the README shipped with the version you install.
 
 The CDN bundle is a single self-contained file (~12 kB gzipped). No `npm`, no
 build step.
@@ -168,29 +173,29 @@ sequenceDiagram
     participant E as Merchant endpoint
 
     U->>M: click / pay({ endpoint })
-    M->>E: 1. DISCOVER — request with no payment
+    M->>E: 1. DISCOVER: request with no payment
     E-->>M: 402 + accepts[] (asset · amount · network · payTo)
     M->>U: render price + network, pick a wallet
     U->>W: 2. CONNECT
     W-->>M: account address
-    M->>W: 3. SIGN — EVM: EIP-3009 typed data · Solana: built tx
+    M->>W: 3. SIGN: EVM: EIP-3009 typed data · Solana: built tx
     W-->>M: signed authorization / transaction
-    M->>E: 4. SETTLE — re-send request with X-PAYMENT
+    M->>E: 4. SETTLE: re-send request with X-PAYMENT
     E-->>M: 200 + result + x-payment-response receipt
     M-->>U: receipt + explorer link, resolve pay()
 ```
 
-1. **Discover** — send the request you described with no payment. Expect a `402`
+1. **Discover**: send the request you described with no payment. Expect a `402`
    with a JSON body containing `accepts[]`, or a `401` with a base64-JSON
    `payment-required` header (MCP 2025-06-18). Anything else is an error.
-2. **Connect** — pick a wallet that can satisfy an accept: Solana → Phantom,
+2. **Connect**: pick a wallet that can satisfy an accept: Solana → Phantom,
    EVM → MetaMask / any injected `window.ethereum`. When the `402` advertises
    more than one network the modal shows a wallet picker; with exactly one it
    goes straight there.
-3. **Sign** — EVM signs an EIP-3009 `transferWithAuthorization` (no on-chain tx,
+3. **Sign**: EVM signs an EIP-3009 `transferWithAuthorization` (no on-chain tx,
    no gas for the payer). Solana has a backend build the transaction, then
    Phantom signs it.
-4. **Settle** — re-send the request with the `X-PAYMENT` header. The endpoint
+4. **Settle**: re-send the request with the `X-PAYMENT` header. The endpoint
    runs the work, settles on-chain, and returns `200` plus an
    `x-payment-response` receipt.
 
@@ -201,7 +206,7 @@ sequenceDiagram
 
 ## API reference
 
-The ESM entry (`@three-ws/x402-modal`) is **side-effect-free** — importing it
+The ESM entry (`@three-ws/x402-modal`) is **side-effect-free**: importing it
 never touches `window` or binds anything. The `/global` entry adds the auto-bind
 behavior and `window.X402`.
 
@@ -215,13 +220,13 @@ function pay(options: PayOptions): Promise<PayResult>;
 
 | option        | type                          | default          | notes |
 |---------------|-------------------------------|------------------|-------|
-| `endpoint`    | `string`                      | — (**required**) | the x402-protected URL to pay for and call |
+| `endpoint`    | `string`                      | none (**required**) | the x402-protected URL to pay for and call |
 | `method`      | `string`                      | `GET` / `POST`\* | \*defaults to `POST` when a `body` is set |
-| `body`        | `object \| string`            | —                | forwarded to the endpoint (object → JSON) |
-| `headers`     | `Record<string,string>`       | —                | merged into discovery + paid calls |
+| `body`        | `object \| string`            | none                | forwarded to the endpoint (object → JSON) |
+| `headers`     | `Record<string,string>`       | none                | merged into discovery + paid calls |
 | `merchant`    | `string`                      | header default   | shown in the modal header |
 | `action`      | `string`                      | header default   | shown in the modal header (e.g. "Summarize") |
-| `caps`        | `SpendingCaps`                | —                | µUSD spending caps (see [caps](#spending-caps)) |
+| `caps`        | `SpendingCaps`                | none                | µUSD spending caps (see [caps](#spending-caps)) |
 | `autoConnect` | `boolean`                     | `false`          | skip the picker when exactly one wallet is detected |
 | `apiOrigin`   | `string`                      | global config    | per-call override of the Solana checkout backend |
 | `brand`       | `{ label, href }`             | global config    | per-call footer override |
@@ -239,7 +244,7 @@ interface PayResult {
 ```
 
 **Rejects** with an `Error`. A user-cancelled modal rejects with
-`err.code === 'cancelled'` — check for it to distinguish a deliberate close from
+`err.code === 'cancelled'`: check for it to distinguish a deliberate close from
 a real failure.
 
 ### `configure(config): config`
@@ -324,11 +329,11 @@ The `unpkg` and `jsdelivr` package fields point at `/global`, so bare
 
 Three ways to configure, in increasing specificity (later wins):
 
-1. **`data-x402-*` on the `/global` `<script>` tag** — declarative, no JS.
-2. **`configure({ … })`** — global defaults, set once at startup.
-3. **`pay({ … })` options** — per-call overrides.
+1. **`data-x402-*` on the `/global` `<script>` tag**: declarative, no JS.
+2. **`configure({ … })`**: global defaults, set once at startup.
+3. **`pay({ … })` options**: per-call overrides.
 
-**Defaults are vendor-neutral.** An un-configured drop-in shows **no footer
+**Defaults are vendor-neutral in this repository's source.** An un-configured drop-in shows **no footer
 attribution** (`brand: null`) and **echoes no builder code** (`builderCode:
 null`). You opt in by setting them.
 
@@ -375,11 +380,11 @@ configure({
 
 | attribute              | type   | default                   | description |
 |------------------------|--------|---------------------------|-------------|
-| `data-x402-endpoint`   | string | — (**required** to bind)  | the x402-protected URL |
+| `data-x402-endpoint`   | string | none (**required** to bind)  | the x402-protected URL |
 | `data-x402-method`     | string | `GET`, or `POST` if a body is set | HTTP method |
-| `data-x402-body`       | JSON   | —                         | request body (parsed as JSON; falls back to raw string) |
-| `data-x402-headers`    | JSON   | —                         | extra request headers |
-| `data-x402-caps`       | JSON   | —                         | spending caps (see below) |
+| `data-x402-body`       | JSON   | none                         | request body (parsed as JSON; falls back to raw string) |
+| `data-x402-headers`    | JSON   | none                         | extra request headers |
+| `data-x402-caps`       | JSON   | none                         | spending caps (see below) |
 | `data-x402-api-origin` | string | global config             | per-button Solana backend override |
 | `data-x402-merchant`   | string | header default            | modal header line 1 |
 | `data-x402-action`     | string | the element's text        | modal header line 2 |
@@ -411,8 +416,8 @@ interface SpendingCaps {
 ```
 
 Stablecoins (USDC, USDT, DAI) are converted to µUSD exactly. Non-stable assets
-pass through atomic in the browser — no price feed is fetched, to keep the script
-dependency-free — so **enforce those server-side**.
+pass through atomic in the browser. No price feed is fetched, to keep the script
+dependency-free, so **enforce those server-side**.
 
 ---
 
@@ -440,7 +445,7 @@ dependency-free — so **enforce those server-side**.
 
 ### React
 
-`pay()` is just a promise — call it from any handler. No provider, no context.
+`pay()` is just a promise. Call it from any handler. No provider, no context.
 
 ```jsx
 import { useState, useCallback } from 'react';
@@ -484,7 +489,7 @@ import { configure } from '@three-ws/x402-modal';
 configure({ brand: { label: 'Powered by Acme', href: 'https://acme.com' } });
 ```
 
-The same pattern works in Vue, Svelte, Solid, or any framework — import `pay`,
+The same pattern works in Vue, Svelte, Solid, or any framework: import `pay`,
 call it from an event handler, await the result.
 
 ### `<script>`-only CDN (no build, no npm)
@@ -492,7 +497,7 @@ call it from an event handler, await the result.
 Use `window.X402` directly. Nothing to install:
 
 ```html
-<button id="buy">Buy article — $0.05</button>
+<button id="buy">Buy article, $0.05</button>
 <article id="content" hidden></article>
 
 <script type="module" src="https://unpkg.com/@three-ws/x402-modal/global"></script>
@@ -516,8 +521,8 @@ Use `window.X402` directly. Nothing to install:
 
 `window.X402` exposes `{ pay, init, configure, version }`.
 
-More end-to-end walkthroughs — content paywall, SPA checkout, self-hosting,
-agents with caps — live in [`docs/EXAMPLES.md`](./docs/EXAMPLES.md) and
+More end-to-end walkthroughs (content paywall, SPA checkout, self-hosting,
+agents with caps) live in [`docs/EXAMPLES.md`](./docs/EXAMPLES.md) and
 [`TUTORIAL.md`](./TUTORIAL.md), with runnable code in [`examples/`](./examples).
 
 ---
@@ -526,14 +531,14 @@ agents with caps — live in [`docs/EXAMPLES.md`](./docs/EXAMPLES.md) and
 
 | Network                              | Wallet                              | Scheme                                  | Backend? |
 |--------------------------------------|-------------------------------------|-----------------------------------------|----------|
-| **Base** (`eip155:8453`)             | MetaMask / any `window.ethereum`    | EIP-3009 `transferWithAuthorization`    | **No** — fully client-side |
+| **Base** (`eip155:8453`)             | MetaMask / any `window.ethereum`    | EIP-3009 `transferWithAuthorization`    | **No**: fully client-side |
 | Base Sepolia, Arbitrum, Optimism     | same                                | EIP-3009                                | No |
-| **Solana** (`solana:*`)              | Phantom                             | `exact` (facilitator-settled)           | Yes — `prepare`/`encode` helper |
+| **Solana** (`solana:*`)              | Phantom                             | `exact` (facilitator-settled)           | Yes, `prepare`/`encode` helper |
 
 - **USDC is the default asset.** Base USDC is signed via EIP-3009 (the domain
   version is pinned to the on-chain separator). Solana USDC settles through the
   facilitator.
-- **Arbitrary SPL tokens** are supported on the Solana path — the `402`'s
+- **Arbitrary SPL tokens** are supported on the Solana path: the `402`'s
   `accept.asset` is the SPL mint, and `accept.extra` carries `name` / `decimals`.
   Only stablecoins map exactly to µUSD for caps; cap non-stable assets
   server-side.
@@ -552,8 +557,8 @@ and the facilitator's fee-payer). The modal POSTs to two actions at
 
 | action            | request                                                     | response |
 |-------------------|-------------------------------------------------------------|----------|
-| `?action=prepare` | `{ accept, buyer }`                                          | `{ tx_base64 }` — an unsigned/partially-signed `VersionedTransaction` |
-| `?action=encode`  | `{ accept, signed_tx_base64, resource_url, builder_code? }` | `{ x_payment }` — the base64 `X-PAYMENT` value to send to the merchant |
+| `?action=prepare` | `{ accept, buyer }`                                          | `{ tx_base64 }`: an unsigned/partially-signed `VersionedTransaction` |
+| `?action=encode`  | `{ accept, signed_tx_base64, resource_url, builder_code? }` | `{ x_payment }`: the base64 `X-PAYMENT` value to send to the merchant |
 
 `apiOrigin` defaults to the origin that served the script, so when you self-host
 both the script and this helper there is nothing to configure. The full contract,
@@ -589,11 +594,11 @@ header lines are set by `merchant` / `action`; the footer text/link by `brand`.
 - **The modal never holds keys.** Signing happens in the user's wallet; the
   signed payload goes to your endpoint.
 - **Client-side spending caps** are advisory guardrails enforced in
-  `localStorage` — they stop *this browser* from overspending and survive
+  `localStorage`: they stop *this browser* from overspending and survive
   reloads, but a determined user can clear storage. Treat them as a UX guardrail
   for agents and humans, and enforce authoritative limits server-side.
 - **Idempotent retries.** A `429` from the merchant is retried with the *same*
-  signed payment — safe, because x402 settles only after the work succeeds.
+  signed payment. This is safe because x402 settles only after the work succeeds.
 - **No leakage.** Upstream throttle/billing text is never relayed to the buyer
   verbatim; all endpoint-supplied strings are HTML-escaped before rendering.
 - **CSP note.** On the Solana path the dynamic CDN import can be blocked by a
@@ -602,67 +607,67 @@ header lines are set by `merchant` / `action`; the footer text/link by `brand`.
 
 ---
 
-## FAQ & troubleshooting
+## FAQ
 
-**The modal opens but immediately errors with "Endpoint returned … but no
-`accepts`".** Your endpoint isn't returning a valid x402 `402`. The modal expects
-a `402` with a JSON body containing a non-empty `accepts[]` array (or a `401`
-with a base64-JSON `payment-required` header). Pointing the modal at a free `200`
-endpoint is treated as an error on purpose.
+### What does x402-modal do, and does it work in React, Vue or Svelte?
 
-**Do I need a wallet adapter / WalletConnect?** No. Solana uses the injected
-Phantom provider; EVM uses the injected `window.ethereum`. If neither is present,
-the modal tells the user to install a wallet.
+It runs the whole client side of an x402 payment in the browser: it requests your endpoint, reads the `402` challenge, lets the user connect a wallet, signs a payment for the chosen `accepts` entry, re-sends the request with an `X-PAYMENT` header, and shows a receipt. It is framework-agnostic. Import `pay()` and call it from any handler, or load the `/global` script and use `data-x402-*` attributes on a button. See [Framework guides](#framework-guides).
 
-**Does the payer pay gas?** No. On EVM, EIP-3009 is a gasless signed
-authorization your facilitator submits. On Solana the facilitator is the
-fee-payer.
+### Which wallets and networks are supported?
 
-**My Solana payment fails but Base works.** Base is fully client-side; Solana
-needs the `prepare`/`encode` backend helper. Confirm `apiOrigin` resolves to a
-host serving `/api/x402-checkout` (see [`docs/BACKEND.md`](./docs/BACKEND.md)),
-and that a strict CSP isn't blocking the `@solana/web3.js` CDN import — repoint
-it with `solanaWeb3Url` if so.
+Phantom on Solana, and any injected `window.ethereum` wallet (for example MetaMask) on Base, Base Sepolia, Arbitrum and Optimism. The EVM networks are the ones listed in `src/util.js` (`EVM_NETWORKS`). See [Wallets & assets](#wallets--assets).
 
-**`pay()` rejected — how do I tell a cancel from a real error?** A user-closed
-modal rejects with `err.code === 'cancelled'`; everything else is a genuine
-failure. The declarative path never fires `x402:error` on a cancel.
+### Do I need a wallet adapter or WalletConnect?
 
-**A payment got rejected before the wallet even opened.** A spending cap was hit.
-Caps are per-wallet in `localStorage`, bucketed by UTC hour/day. Raise the cap,
-or clear the bucket by waiting out the window.
+No. Solana uses the injected Phantom provider and EVM uses the injected `window.ethereum`. If neither is present, the modal tells the user to install a wallet.
 
-**Can I theme it / does it support dark mode?** Yes — see
-[Theming](#theming--styling-hooks). It honors `prefers-color-scheme` out of the
-box and exposes `.x402-*` classes for overrides.
+### Does the payer pay gas?
 
-**Does it work in React/Vue/Svelte?** Yes — it's framework-agnostic. Import
-`pay()` and call it from a handler, or drop the `/global` script and use `data-*`
-buttons. See [Framework guides](#framework-guides).
+No. On EVM, EIP-3009 is a gasless signed authorization that your facilitator submits. On Solana the facilitator is the fee-payer.
+
+### The modal errors with "no `accepts` array" or "did not return 402". What is wrong?
+
+Your endpoint is not returning a valid x402 challenge. The modal expects an HTTP `402` whose JSON body has a non-empty `accepts[]` array (or a `401` or `402` carrying the same envelope in a base64-JSON `payment-required` header). Pointing it at a free `200` endpoint is an error on purpose: the message is `Endpoint did not return 402 (got 200)`.
+
+### My Solana payment fails but Base works. Why?
+
+Base is fully client-side. Solana needs the `prepare`/`encode` backend helper. Confirm `apiOrigin` resolves to a host serving `/api/x402-checkout` (see [`docs/BACKEND.md`](./docs/BACKEND.md)), and that a strict CSP is not blocking the `@solana/web3.js` CDN import. Repoint it with `solanaWeb3Url` if so.
+
+### How do I tell a user cancel from a real error when `pay()` rejects?
+
+A user-closed modal rejects with `err.code === 'cancelled'`. Everything else is a genuine failure. The declarative path never fires `x402:error` on a cancel.
+
+### A payment was rejected before the wallet even opened.
+
+A spending cap was hit. Caps are per-wallet in `localStorage`, bucketed by UTC hour and day. Raise the cap, or wait out the window.
+
+### Can I theme it, and does it support dark mode?
+
+Yes. It honors `prefers-color-scheme` and exposes `.x402-*` classes for overrides. See [Theming](#theming--styling-hooks).
 
 ---
 
 ## Related packages
 
-- **[`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal)**
-  — a sibling package. If you arrived looking for that one, note the difference:
+- **[`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal)**:
+  a sibling package. If you arrived looking for that one, note the difference:
   this package (`@three-ws/x402-modal`) is the **dependency-free, bundler-free
   drop-in** focused on the smallest possible client (one `<script>` tag,
   `window.X402`, `data-*` binding). Pick `x402-modal` when you want a CDN drop-in
   with zero install.
-- **[x402 spec](https://x402.org)** — the open `402 Payment Required` payment
+- **[x402 spec](https://x402.org)**: the open `402 Payment Required` payment
   protocol this modal implements.
 
 ---
 
 ## Documentation
 
-- [`docs/PROTOCOL.md`](./docs/PROTOCOL.md) — the four-step flow in detail.
-- [`docs/CONFIGURATION.md`](./docs/CONFIGURATION.md) — every option and attribute.
-- [`docs/BACKEND.md`](./docs/BACKEND.md) — the Solana `prepare`/`encode` helper.
-- [`docs/EXAMPLES.md`](./docs/EXAMPLES.md) — runnable recipes per framework.
-- [`TUTORIAL.md`](./TUTORIAL.md) — hands-on, copy-paste walkthroughs.
-- [`CONTRIBUTING.md`](./CONTRIBUTING.md) — build, test, and release.
+- [`docs/PROTOCOL.md`](./docs/PROTOCOL.md): the four-step flow in detail.
+- [`docs/CONFIGURATION.md`](./docs/CONFIGURATION.md): every option and attribute.
+- [`docs/BACKEND.md`](./docs/BACKEND.md): the Solana `prepare`/`encode` helper.
+- [`docs/EXAMPLES.md`](./docs/EXAMPLES.md): runnable recipes per framework.
+- [`TUTORIAL.md`](./TUTORIAL.md): hands-on, copy-paste walkthroughs.
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md): build, test, and release.
 
 ---
 
